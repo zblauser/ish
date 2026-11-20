@@ -414,6 +414,39 @@ dword_t sys_lseek(fd_t f, dword_t off, dword_t whence) {
     return res;
 }
 
+// Called with fd->lock held.
+static ssize_t fd_pread(struct fd *fd, char *buf, size_t size, off_t_ off) {
+    if (fd->ops->pread)
+        return fd->ops->pread(fd, buf, size, off);
+    off_t_ saved_off = fd->ops->lseek(fd, 0, LSEEK_CUR);
+    ssize_t res = fd->ops->lseek(fd, off, LSEEK_SET);
+    if (res < 0)
+        return res;
+    res = fd->ops->read(fd, buf, size);
+    // This really shouldn't fail. The lseek man page lists these reasons:
+    // EBADF, ESPIPE: can't happen because the last lseek wouldn't have succeeded.
+    // EOVERFLOW: can't happen for LSEEK_SET.
+    // EINVAL: can't happen other than typoing LSEEK_SET, because we know saved_off is not negative.
+    off_t_ lseek_res = fd->ops->lseek(fd, saved_off, LSEEK_SET);
+    assert(lseek_res >= 0);
+    return res;
+}
+
+// Called with fd->lock held.
+static ssize_t fd_pwrite(struct fd *fd, const char *buf, size_t size, off_t_ off) {
+    if (fd->ops->pwrite)
+        return fd->ops->pwrite(fd, buf, size, off);
+    off_t_ saved_off = fd->ops->lseek(fd, 0, LSEEK_CUR);
+    ssize_t res = fd->ops->lseek(fd, off, LSEEK_SET);
+    if (res < 0)
+        return res;
+    res = fd->ops->write(fd, buf, size);
+    // Same reasoning as in fd_pread.
+    off_t_ lseek_res = fd->ops->lseek(fd, saved_off, LSEEK_SET);
+    assert(lseek_res >= 0);
+    return res;
+}
+
 dword_t sys_pread(fd_t f, addr_t buf_addr, dword_t size, off_t_ off) {
     STRACE("pread(%d, 0x%x, %d, %d)", f, buf_addr, size, off);
     struct fd *fd = f_get(f);
@@ -423,29 +456,13 @@ dword_t sys_pread(fd_t f, addr_t buf_addr, dword_t size, off_t_ off) {
     if (buf == NULL)
         return _ENOMEM;
     lock(&fd->lock);
-    ssize_t res;
-    if (fd->ops->pread) {
-        res = fd->ops->pread(fd, buf, size, off);
-    } else {
-        off_t_ saved_off = fd->ops->lseek(fd, 0, LSEEK_CUR);
-        if ((res = fd->ops->lseek(fd, off, LSEEK_SET)) < 0) {
-            goto out;
-        }
-        res = fd->ops->read(fd, buf, size);
-        // This really shouldn't fail. The lseek man page lists these reasons:
-        // EBADF, ESPIPE: can't happen because the last lseek wouldn't have succeeded.
-        // EOVERFLOW: can't happen for LSEEK_SET.
-        // EINVAL: can't happen other than typoing LSEEK_SET, because we know saved_off is not negative.
-        off_t_ lseek_res = fd->ops->lseek(fd, saved_off, LSEEK_SET);
-        assert(lseek_res >= 0);
-    }
+    ssize_t res = fd_pread(fd, buf, size, off);
     if (res >= 0) {
         buf[res] = '\0';
         STRACE(" \"%.99s\"", buf);
         if (user_write(buf_addr, buf, res))
             res = _EFAULT;
     }
-out:
     unlock(&fd->lock);
     free(buf);
     return res;
@@ -459,26 +476,89 @@ dword_t sys_pwrite(fd_t f, addr_t buf_addr, dword_t size, off_t_ off) {
     char *buf = malloc(size+1);
     if (buf == NULL)
         return _ENOMEM;
-    if (user_read(buf_addr, buf, size))
+    if (user_read(buf_addr, buf, size)) {
+        free(buf);
         return _EFAULT;
-    lock(&fd->lock);
-    ssize_t res;
-    if (fd->ops->pwrite) {
-        res = fd->ops->pwrite(fd, buf, size, off);
-    } else {
-        off_t_ saved_off = fd->ops->lseek(fd, 0, LSEEK_CUR);
-        if ((res = fd->ops->lseek(fd, off, LSEEK_SET)) >= 0) {
-            res = fd->ops->write(fd, buf, size);
-            // This really shouldn't fail. The lseek man page lists these reasons:
-            // EBADF, ESPIPE: can't happen because the last lseek wouldn't have succeeded.
-            // EOVERFLOW: can't happen for LSEEK_SET.
-            // EINVAL: can't happen other than typoing LSEEK_SET, because we know saved_off is not negative.
-            off_t_ lseek_res = fd->ops->lseek(fd, saved_off, LSEEK_SET);
-            assert(lseek_res >= 0);
-        }
     }
+    lock(&fd->lock);
+    ssize_t res = fd_pwrite(fd, buf, size, off);
     unlock(&fd->lock);
     free(buf);
+    return res;
+}
+
+dword_t sys_preadv(fd_t f, addr_t iovec_addr, dword_t iovec_count, dword_t off_low, dword_t off_high) {
+    off_t_ off = ((qword_t) off_high << 32) | off_low;
+    STRACE("preadv(%d, %#x, %d, %lld)", f, iovec_addr, iovec_count, (long long) off);
+    struct fd *fd = f_get(f);
+    if (fd == NULL)
+        return _EBADF;
+    if (off < 0)
+        return _EINVAL;
+    struct iovec_ *iovec = read_iovec(iovec_addr, iovec_count);
+    if (IS_ERR(iovec))
+        return PTR_ERR(iovec);
+    size_t io_size = iovec_size(iovec, iovec_count);
+    char *buf = malloc(io_size+1);
+    if (buf == NULL) {
+        free(iovec);
+        return _ENOMEM;
+    }
+    lock(&fd->lock);
+    ssize_t res = fd_pread(fd, buf, io_size, off);
+    unlock(&fd->lock);
+
+    size_t offset = 0;
+    for (unsigned i = 0; res > 0 && i < iovec_count && offset < (size_t) res; i++) {
+        size_t len = iovec[i].len;
+        if (len > (size_t) res - offset)
+            len = res - offset;
+        if (user_write(iovec[i].base, buf + offset, len)) {
+            res = _EFAULT;
+            break;
+        }
+        offset += len;
+    }
+
+    free(buf);
+    free(iovec);
+    return res;
+}
+
+dword_t sys_pwritev(fd_t f, addr_t iovec_addr, dword_t iovec_count, dword_t off_low, dword_t off_high) {
+    off_t_ off = ((qword_t) off_high << 32) | off_low;
+    STRACE("pwritev(%d, %#x, %d, %lld)", f, iovec_addr, iovec_count, (long long) off);
+    struct fd *fd = f_get(f);
+    if (fd == NULL)
+        return _EBADF;
+    if (off < 0)
+        return _EINVAL;
+    struct iovec_ *iovec = read_iovec(iovec_addr, iovec_count);
+    if (IS_ERR(iovec))
+        return PTR_ERR(iovec);
+    size_t io_size = iovec_size(iovec, iovec_count);
+    char *buf = malloc(io_size+1);
+    if (buf == NULL) {
+        free(iovec);
+        return _ENOMEM;
+    }
+
+    ssize_t res = 0;
+    size_t offset = 0;
+    for (unsigned i = 0; i < iovec_count; i++) {
+        if (user_read(iovec[i].base, buf + offset, iovec[i].len)) {
+            res = _EFAULT;
+            goto error;
+        }
+        offset += iovec[i].len;
+    }
+    lock(&fd->lock);
+    res = fd_pwrite(fd, buf, io_size, off);
+    unlock(&fd->lock);
+
+error:
+    free(buf);
+    free(iovec);
     return res;
 }
 
