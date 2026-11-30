@@ -202,6 +202,37 @@ dword_t sys_nanosleep(addr_t req_addr, addr_t rem_addr) {
     return 0;
 }
 
+dword_t sys_clock_nanosleep(dword_t clock, dword_t flags, addr_t req_addr, addr_t rem_addr) {
+    STRACE("clock_nanosleep(%d, %d, 0x%x, 0x%x)", clock, flags, req_addr, rem_addr);
+    clockid_t clock_id;
+    if (clockid_to_real(clock, &clock_id))
+        return _EINVAL;
+    if (!(flags & TIMER_ABSTIME_))
+        return sys_nanosleep(req_addr, rem_addr);
+
+    struct timespec_ req_ts;
+    if (user_get(req_addr, req_ts))
+        return _EFAULT;
+    if (req_ts.nsec >= 1000000000)
+        return _EINVAL;
+    struct timespec now;
+    if (clock_gettime(clock_id, &now) < 0)
+        return errno_map();
+    struct timespec req = {
+        .tv_sec = req_ts.sec - now.tv_sec,
+        .tv_nsec = req_ts.nsec - now.tv_nsec,
+    };
+    if (req.tv_nsec < 0) {
+        req.tv_sec--;
+        req.tv_nsec += 1000000000;
+    }
+    if (req.tv_sec < 0)
+        return 0;
+    if (nanosleep(&req, NULL) < 0)
+        return errno_map();
+    return 0;
+}
+
 dword_t sys_times(addr_t tbuf) {
     STRACE("times(0x%x)", tbuf);
     if (tbuf) {
@@ -311,8 +342,6 @@ int_t sys_timer_create(dword_t clock, addr_t sigevent_addr, addr_t timer_addr) {
     unlock(&group->lock);
     return 0;
 }
-
-#define TIMER_ABSTIME_ (1 << 0)
 
 int_t sys_timer_settime(dword_t timer_id, int_t flags, addr_t new_value_addr, addr_t old_value_addr) {
     STRACE("timer_settime(%d, %d, %#x, %#x)", timer_id, flags, new_value_addr, old_value_addr);
