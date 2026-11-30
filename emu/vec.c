@@ -423,8 +423,52 @@ VEC_CVT(si2ss32, int32_t, float)
 VEC_CVT(tss2si32, float, int32_t)
 VEC_CVT(ss2sd32, float, double)
 
+// MXCSR isn't emulated, so rounding is always its default, round to nearest even
+static int32_t cvt_round(double x) {
+    double r = nearbyint(x);
+    if (isnan(r) || r < INT32_MIN || r > INT32_MAX)
+        return INT32_MIN;
+    return (int32_t) r;
+}
+void vec_cvtsd2si64(NO_CPU, const double *src, int32_t *dst) {
+    *dst = cvt_round(*src);
+}
+void vec_cvtss2si32(NO_CPU, const float *src, int32_t *dst) {
+    *dst = cvt_round(*src);
+}
+
 PACKED_VEC_CVT(tpd2dq64, f64, u32, double, int32_t, 2)
 PACKED_VEC_CVT(tps2dq32, f32, u32, float, int32_t, 4)
+
+// each builds the result first, since src and dst may be the same register
+void vec_cvtps2pd64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r = {.f64 = {src->f32[0], src->f32[1]}};
+    *dst = r;
+}
+void vec_cvtdq2pd64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r = {.f64 = {(int32_t) src->u32[0], (int32_t) src->u32[1]}};
+    *dst = r;
+}
+void vec_cvtpd2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r = {.f32 = {src->f64[0], src->f64[1]}};
+    *dst = r;
+}
+void vec_cvtdq2ps128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r;
+    for (int i = 0; i < 4; i++)
+        r.f32[i] = (int32_t) src->u32[i];
+    *dst = r;
+}
+void vec_cvtps2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r;
+    for (int i = 0; i < 4; i++)
+        r.u32[i] = cvt_round(src->f32[i]);
+    *dst = r;
+}
+void vec_cvtpd2dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
+    union xmm_reg r = {.u32 = {cvt_round(src->f64[0]), cvt_round(src->f64[1])}};
+    *dst = r;
+}
 
 void vec_unpackl_bw128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst) {
     for (int i = 7; i >= 0; i--) {
