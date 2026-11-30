@@ -529,19 +529,27 @@ float80 f80_log2(float80 x) {
     float80 zero = f80_from_int(0);
     float80 one = f80_from_int(1);
     float80 two = f80_from_int(2);
-    if (f80_isnan(x) || f80_lte(x, zero))
+    if (f80_isnan(x) || (x.sign && !f80_iszero(x)))
         return F80_NAN;
+    if (f80_iszero(x))
+        return f80_neg(F80_INF);
+    // halving infinity below never gets it under two
+    if (f80_isinf(x))
+        return F80_INF;
 
     int ipart = 0;
     while (f80_lt(x, one)) {
         ipart--;
         x = f80_mul(x, two);
     }
-    while (f80_gt(x, two)) {
+    while (!f80_lt(x, two)) {
         ipart++;
         x = f80_div(x, two);
     }
     float80 res = f80_from_int(ipart);
+    // a power of two, and squaring 1 below would only halve bit until it underflows
+    if (f80_eq(x, one))
+        return res;
 
     float80 bit = one;
     while (f80_gt(bit, zero)) {
