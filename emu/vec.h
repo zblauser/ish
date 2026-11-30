@@ -103,6 +103,14 @@ void vec_sub_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 void vec_sub_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 void vec_mul_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 void vec_mul_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_div_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_div_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_min_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_min_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_max_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_max_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_sqrt_p64(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
+void vec_sqrt_p32(NO_CPU, union xmm_reg *src, union xmm_reg *dst);
 
 void vec_or_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);
 void vec_xor_dq128(NO_CPU, const union xmm_reg *src, union xmm_reg *dst);

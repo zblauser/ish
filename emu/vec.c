@@ -382,6 +382,21 @@ VEC_PACKED_OP(sub_p, -, f64, 64, 2)
 VEC_PACKED_OP(sub_p, -, f32, 32, 4)
 VEC_PACKED_OP(mul_p, *, f64, 64, 2)
 VEC_PACKED_OP(mul_p, *, f32, 32, 4)
+VEC_PACKED_OP(div_p, /, f64, 64, 2)
+VEC_PACKED_OP(div_p, /, f32, 32, 4)
+
+#define VEC_PACKED_SINGLE(name, single, field, size, n) \
+    void vec_##name##size(NO_CPU, union xmm_reg *src, union xmm_reg *dst) { \
+        for (int i = 0; i < n; ++i) \
+            single(NULL, &src->field[i], &dst->field[i]); \
+    }
+
+VEC_PACKED_SINGLE(min_p, vec_single_fmin64, f64, 64, 2)
+VEC_PACKED_SINGLE(min_p, vec_single_fmin32, f32, 32, 4)
+VEC_PACKED_SINGLE(max_p, vec_single_fmax64, f64, 64, 2)
+VEC_PACKED_SINGLE(max_p, vec_single_fmax32, f32, 32, 4)
+VEC_PACKED_SINGLE(sqrt_p, vec_single_fsqrt64, f64, 64, 2)
+VEC_PACKED_SINGLE(sqrt_p, vec_single_fsqrt32, f32, 32, 4)
 
 void vec_fcmp_p64(NO_CPU, const union xmm_reg *src, union xmm_reg *dst, uint8_t type) {
     for (size_t i = 0; i < sizeof(dst->f64) / sizeof(*dst->f64); ++i) {
