@@ -3,6 +3,7 @@
 
 #define PRCTL_SET_KEEPCAPS_ 8
 #define PRCTL_SET_NAME_ 15
+#define PRCTL_GET_NAME_ 16
 
 int_t sys_prctl(dword_t option, uint_t arg2, uint_t UNUSED(arg3), uint_t UNUSED(arg4), uint_t UNUSED(arg5)) {
     switch (option) {
@@ -16,6 +17,17 @@ int_t sys_prctl(dword_t option, uint_t arg2, uint_t UNUSED(arg3), uint_t UNUSED(
             name[sizeof(name) - 1] = '\0';
             STRACE("prctl(PRCTL_SET_NAME, \"%s\")", name);
             strcpy(current->comm, name);
+            return 0;
+        }
+        case PRCTL_GET_NAME_: {
+            char name[16];
+            lock(&current->general_lock);
+            memcpy(name, current->comm, sizeof(name));
+            unlock(&current->general_lock);
+            name[sizeof(name) - 1] = '\0';
+            STRACE("prctl(PRCTL_GET_NAME) \"%s\"", name);
+            if (user_write(arg2, name, sizeof(name)))
+                return _EFAULT;
             return 0;
         }
         default:

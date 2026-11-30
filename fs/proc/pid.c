@@ -264,6 +264,35 @@ static ssize_t proc_pid_mem_pwrite(struct proc_entry *entry, struct proc_data *b
 }
 
 
+static int proc_pid_comm_show(struct proc_entry *entry, struct proc_data *buf) {
+    struct task *task = proc_get_task(entry);
+    if (task == NULL)
+        return _ESRCH;
+    lock(&task->general_lock);
+    proc_printf(buf, "%.16s\n", task->comm);
+    unlock(&task->general_lock);
+    proc_put_task(task);
+    return 0;
+}
+
+// how musl and glibc name threads (pthread_setname_np), so a write renames the task
+static ssize_t proc_pid_comm_pwrite(struct proc_entry *entry, struct proc_data *buf, off_t UNUSED(offset)) {
+    struct task *task = proc_get_task(entry);
+    if (task == NULL)
+        return _ESRCH;
+    size_t len = buf->size;
+    if (len > 0 && buf->data[len - 1] == '\n')
+        len--;
+    if (len > sizeof(task->comm) - 1)
+        len = sizeof(task->comm) - 1;
+    lock(&task->general_lock);
+    memcpy(task->comm, buf->data, len);
+    task->comm[len] = '\0';
+    unlock(&task->general_lock);
+    proc_put_task(task);
+    return buf->size;
+}
+
 static struct proc_dir_entry proc_pid_fd;
 
 static bool proc_pid_fd_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
@@ -320,9 +349,24 @@ static int proc_pid_task_readlink(struct proc_entry *entry, char *buf) {
 static struct proc_dir_entry proc_pid_task;
 
 static bool proc_pid_task_readdir(struct proc_entry *entry, unsigned long *index, struct proc_entry *next_entry) {
-    // TODO: Expose all threads
-    *next_entry = (struct proc_entry) {&proc_pid_task, .pid = entry->pid};
-    return !(*index)++;
+    struct task *task = proc_get_task(entry);
+    if (task == NULL)
+        return false;
+    // the group's threads, in list order; index counts the ones already listed
+    unsigned long i = 0;
+    struct task *thread;
+    bool found = false;
+    list_for_each_entry(&task->group->threads, thread, group_links) {
+        if (i++ == *index) {
+            *next_entry = (struct proc_entry) {&proc_pid_task, .pid = thread->pid};
+            found = true;
+            break;
+        }
+    }
+    proc_put_task(task);
+    if (found)
+        (*index)++;
+    return found;
 }
 
 static int proc_pid_cwd_readlink(struct proc_entry *entry, char *buf) {
@@ -340,6 +384,7 @@ static int proc_pid_cwd_readlink(struct proc_entry *entry, char *buf) {
 struct proc_children proc_pid_children = PROC_CHILDREN({
     {"auxv", .show = proc_pid_auxv_show},
     {"cmdline", .show = proc_pid_cmdline_show},
+    {"comm", .show = proc_pid_comm_show, .pwrite = proc_pid_comm_pwrite},
     {"cwd", S_IFLNK, .readlink = proc_pid_cwd_readlink},
     {"exe", S_IFLNK, .readlink = proc_pid_exe_readlink},
     {"fd", S_IFDIR, .readdir = proc_pid_fd_readdir},
