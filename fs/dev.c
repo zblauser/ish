@@ -5,6 +5,7 @@
 #include "fs/tty.h"
 #include "fs/dyndev.h"
 #include "fs/devices.h"
+#include "fs/snd.h"
 
 struct dev_ops *block_devs[256] = {
     // no block devices yet
@@ -15,6 +16,7 @@ struct dev_ops *char_devs[256] = {
     [TTY_ALTERNATE_MAJOR] = &tty_dev,
     [TTY_PSEUDO_MASTER_MAJOR] = &tty_dev,
     [TTY_PSEUDO_SLAVE_MAJOR] = &tty_dev,
+    [SND_MAJOR] = &snd_dev,
     [DYN_DEV_MAJOR] = &dyn_dev_char,
 };
 
