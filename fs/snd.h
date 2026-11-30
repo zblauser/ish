@@ -45,5 +45,8 @@ void snd_setup(const struct snd_output *output);
 extern struct dev_ops snd_dev;
 
 extern const struct snd_output snd_file_output;
+#if __APPLE__
+extern const struct snd_output snd_coreaudio_output;
+#endif
 
 #endif

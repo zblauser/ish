@@ -155,6 +155,10 @@ if get_option('kernel') == 'ish'
 
         'platform/' + host_machine.system() + '.c',
     ]
+    if host_machine.system() == 'darwin'
+        src += 'fs/snd-coreaudio.c'
+        dependencies += dependency('appleframeworks', modules: ['AudioToolbox', 'CoreFoundation'])
+    endif
 
     libish = library('ish', src,
         include_directories: includes)

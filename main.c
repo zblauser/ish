@@ -18,6 +18,10 @@ int main(int argc, char *const argv[]) {
     create_some_device_nodes();
     if (getenv("ISH_SND_FILE"))
         snd_setup(&snd_file_output);
+#if __APPLE__
+    else
+        snd_setup(&snd_coreaudio_output);
+#endif
     do_mount(&procfs, "proc", "/proc", "", 0);
     do_mount(&devptsfs, "devpts", "/dev/pts", "", 0);
     task_run_current();
