@@ -65,6 +65,9 @@ static int open_flags_fake_from_real(int flags) {
 struct fd *realfs_open(struct mount *mount, const char *path, int flags, int mode) {
     int real_flags = open_flags_real_from_fake(flags);
     int fd_no = openat(mount->root_fd, fix_path(path), real_flags, mode);
+    // darwin fails O_CREAT with ENOENT if another thread creates the same file at the same time
+    if (fd_no < 0 && errno == ENOENT && (real_flags & (O_CREAT | O_EXCL)) == O_CREAT)
+        fd_no = openat(mount->root_fd, fix_path(path), real_flags, mode);
     if (fd_no < 0)
         return ERR_PTR(errno_map());
     struct fd *fd = fd_create(&realfs_fdops);
