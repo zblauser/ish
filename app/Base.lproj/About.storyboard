@@ -198,6 +198,39 @@
                                     </tableViewCell>
                                 </cells>
                             </tableViewSection>
+                            <tableViewSection footerTitle="When this option is enabled, sound plays even when the device is in silent mode." id="gEb-YN-c5l">
+                                <cells>
+                                    <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="none" indentationWidth="10" id="nQO-wA-fcw" userLabel="Play In Silent Mode">
+                                        <rect key="frame" x="0.0" y="335" width="320" height="43.5"/>
+                                        <autoresizingMask key="autoresizingMask"/>
+                                        <tableViewCellContentView key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" preservesSuperviewLayoutMargins="YES" insetsLayoutMarginsFromSafeArea="NO" tableViewCell="nQO-wA-fcw" id="qzi-HX-psG">
+                                            <rect key="frame" x="0.0" y="0.0" width="320" height="43.5"/>
+                                            <autoresizingMask key="autoresizingMask"/>
+                                            <subviews>
+                                                <label opaque="NO" multipleTouchEnabled="YES" contentMode="left" insetsLayoutMarginsFromSafeArea="NO" text="Play Sound in Silent Mode" textAlignment="natural" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="2qD-i6-G04">
+                                                    <rect key="frame" x="16" y="11.5" width="205" height="21"/>
+                                                    <fontDescription key="fontDescription" type="system" pointSize="17"/>
+                                                    <nil key="textColor"/>
+                                                    <nil key="highlightedColor"/>
+                                                </label>
+                                                <switch opaque="NO" contentMode="scaleToFill" horizontalHuggingPriority="750" verticalHuggingPriority="750" contentHorizontalAlignment="center" contentVerticalAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="dtD-OF-e63">
+                                                    <rect key="frame" x="255" y="6.5" width="51" height="31"/>
+                                                    <connections>
+                                                        <action selector="playInSilentModeChanged:" destination="yJz-O7-jlW" eventType="valueChanged" id="XSL-zs-xVS"/>
+                                                    </connections>
+                                                </switch>
+                                            </subviews>
+                                            <constraints>
+                                                <constraint firstItem="dtD-OF-e63" firstAttribute="leading" relation="greaterThanOrEqual" secondItem="2qD-i6-G04" secondAttribute="trailing" constant="8" symbolic="YES" id="NxK-d6-8xb"/>
+                                                <constraint firstItem="2qD-i6-G04" firstAttribute="leading" secondItem="qzi-HX-psG" secondAttribute="leadingMargin" id="o32-tw-yv9"/>
+                                                <constraint firstItem="dtD-OF-e63" firstAttribute="centerY" secondItem="qzi-HX-psG" secondAttribute="centerY" id="G3V-jr-P9a"/>
+                                                <constraint firstAttribute="trailingMargin" secondItem="dtD-OF-e63" secondAttribute="trailing" id="X8e-pP-x6n"/>
+                                                <constraint firstItem="2qD-i6-G04" firstAttribute="centerY" secondItem="qzi-HX-psG" secondAttribute="centerY" id="dMv-Rf-jmV"/>
+                                            </constraints>
+                                        </tableViewCellContentView>
+                                    </tableViewCell>
+                                </cells>
+                            </tableViewSection>
                             <tableViewSection footerTitle="" id="DVR-sH-TdL">
                                 <cells>
                                     <tableViewCell clipsSubviews="YES" contentMode="scaleToFill" preservesSuperviewLayoutMargins="YES" selectionStyle="none" accessoryType="disclosureIndicator" indentationWidth="10" textLabel="g6W-FX-yYa" style="IBUITableViewCellStyleDefault" id="gMm-4C-5X3">
@@ -394,6 +427,7 @@
                         <outlet property="openDiscord" destination="K5r-jy-Dzl" id="b4l-Vr-6l8"/>
                         <outlet property="openFediverse" destination="bge-GA-6p8" id="ghM-X8-itm"/>
                         <outlet property="openGithub" destination="F4i-eC-hQ6" id="66M-sQ-RJR"/>
+                        <outlet property="playInSilentModeSwitch" destination="dtD-OF-e63" id="anE-xX-U6W"/>
                         <outlet property="resetMountsCell" destination="Bqt-ud-CI0" id="2AS-2S-XCr"/>
                         <outlet property="saddamHussein" destination="bcR-YQ-PkC" id="mUA-6I-CB9"/>
                         <outlet property="sendFeedback" destination="gMm-4C-5X3" id="nhX-ZH-zyP"/>

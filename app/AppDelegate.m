@@ -8,6 +8,7 @@
 #include <resolv.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#import <AVFoundation/AVFoundation.h>
 #import <SystemConfiguration/SystemConfiguration.h>
 #import "AboutViewController.h"
 #import "AppDelegate.h"
@@ -281,6 +282,14 @@ void NetworkReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkReach
         dispatch_async(dispatch_get_main_queue(), ^{
             UIApplication.sharedApplication.idleTimerDisabled = UserPreferences.shared.shouldDisableDimming;
         });
+    }];
+    [UserPreferences.shared observe:@[@"playInSilentMode"] options:NSKeyValueObservingOptionInitial
+                              owner:self usingBlock:^(typeof(self) self) {
+        AVAudioSession *session = AVAudioSession.sharedInstance;
+        if (UserPreferences.shared.playInSilentMode)
+            [session setCategory:AVAudioSessionCategoryPlayback withOptions:AVAudioSessionCategoryOptionMixWithOthers error:nil];
+        else
+            [session setCategory:AVAudioSessionCategoryAmbient error:nil];
     }];
     
     // This code is IPv4 and IPv6 aware: see https://developer.apple.com/library/archive/samplecode/Reachability/Listings/ReadMe_md.html
